@@ -1,14 +1,18 @@
 {
+  "camera": {
+    "type": "droidcam",
+    "source": "1"
+  },
   "zone": [
-    68,
-    55,
-    530,
-    448
+    3,
+    7,
+    633,
+    478
   ],
   "alarm_file": "alarm.mp3",
   "capture_dir": "captures",
   "model_path": "yolov8n.pt",
-  "confidence_threshold": 0.5,
   "detection_interval_frames": 5,
-  "overlap_threshold_percent": 10
+  "overlap_threshold_percent": 10,
+  "confidence_threshold": 0.5
 }
