@@ -5,6 +5,8 @@ import datetime
 import os
 import json
 import sys
+import time
+import threading
 
 # ====================================================================
 # --- FUNGSI-FUNGSI UTAMA ---
@@ -66,6 +68,12 @@ def trigger_alarm(config):
         print("!!! ALERT: Seseorang terdeteksi di zona terlarang !!!")
         mixer.music.load(config['alarm_file'])
         mixer.music.play()
+
+def delayed_alarm_task(config):
+    """Tugas yang berjalan di background: menunggu 2 detik lalu membunyikan alarm."""
+    print("[INFO] Intrusi terdeteksi. Menunggu 2 detik sebelum membunyikan alarm...")
+    time.sleep(2)
+    trigger_alarm(config)
 
 def main():
     """Fungsi utama untuk menjalankan seluruh program."""
@@ -129,12 +137,21 @@ def main():
                 cv2.rectangle(frame, (box_coords[0], box_coords[1]), (box_coords[2], box_coords[3]), (0, 255, 0), 2)
 
         # Logika untuk memicu alarm dan capture
+        # --- DENGAN VERSI BARU INI ---
         if intrusion_detected_in_frame:
-            trigger_alarm(config)
+            # Aksi hanya dilakukan saat PERTAMA KALI terdeteksi
             if not already_captured:
+                already_captured = True # Langsung kunci status agar tidak berulang
+                
+                # 1. Langsung ambil gambar
+                print("[INFO] Intrusi terdeteksi. Mengambil gambar...")
                 capture_intruder(frame, config)
-                already_captured = True
+                
+                # 2. Jadwalkan alarm untuk berbunyi 2 detik lagi di background
+                alarm_thread = threading.Thread(target=delayed_alarm_task, args=(config,))
+                alarm_thread.start()
         else:
+            # Reset status jika tidak ada lagi orang di zona terlarang
             already_captured = False
 
         # Gambar zona terlarang
