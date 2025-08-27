@@ -12,7 +12,7 @@
   "alarm_file": "alarm.mp3",
   "capture_dir": "captures",
   "model_path": "yolov8n.pt",
-  "detection_interval_frames": 5,
+  "detection_interval_frames": 15,
   "overlap_threshold_percent": 10,
   "confidence_threshold": 0.5
 }

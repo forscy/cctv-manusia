@@ -5,3 +5,7 @@ __pycache__/
 *.pyd
 captures/
 logs/
+build/
+dist/
+*.spec
+*.exe

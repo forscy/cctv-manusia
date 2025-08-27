@@ -32,3 +32,8 @@ Jika type adalah "webcam", source adalah angka indeks (biasanya 0 untuk webcam i
 Jika type adalah "droidcam", source juga angka indeks (biasanya 0 atau 1).
 
 Jika type adalah "ipcam", source adalah URL streaming video dari kamera tersebut.
+
+
+Install
+pip install pyinstaller
+pyinstaller --noconsole --onefile --add-data "yolov8n.pt;." --add-data "alarm.mp3;." --add-data "config.json;." gui_app.py
