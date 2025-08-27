@@ -126,9 +126,9 @@ class SecurityApp:
             self.root.after(20, self.update_frame); return
 
         frame = cv2.flip(frame, 1)
-        with self.frame_lock: self.current_frame = frame.copy()
         
         self.process_detection(frame)
+        with self.frame_lock: self.current_frame = frame.copy()
 
         img = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB); img = Image.fromarray(img)
         img_tk = ImageTk.PhotoImage(image=img)
@@ -196,10 +196,44 @@ class SecurityApp:
     # --- [FITUR BARU] Semua fungsi di bawah ini baru atau dimodifikasi secara signifikan ---
     def init_camera(self):
         """Membaca konfigurasi dan menginisialisasi sumber video."""
-        cam_config = self.config['camera']
-        cam_type = cam_config.get('type', 'webcam').lower()
-        cam_source = cam_config.get('source', 0)
-        self.switch_camera_task(cam_type, cam_source, is_initial=True)
+        # ... (kode di bawah ini ditambahkan/dimodifikasi) ...
+        try:
+            cam_config = self.config['camera']
+            cam_type = cam_config.get('type', 'webcam').lower()
+            cam_source = cam_config.get('source', 0)
+            # self.switch_camera_task(cam_type, cam_source, is_initial=True)
+            
+
+            # [OPTIMASI] Ambil pengaturan resolusi dari config
+            width = cam_config.get('width')
+            height = cam_config.get('height')
+
+            self.log_event(f"Mencoba membuka kamera tipe: {cam_type} di source: {cam_source}")
+
+            if cam_type in ['webcam', 'droidcam']:
+                cap = cv2.VideoCapture(int(cam_source))
+            elif cam_type == 'ipcam':
+                cap = cv2.VideoCapture(str(cam_source))
+            else: # ... (error handling sama)
+                messagebox.showerror("Error Konfigurasi", f"Tipe kamera '{cam_type}' tidak dikenal.")
+                self.root.quit(); sys.exit()
+
+            # [OPTIMASI] Atur resolusi kamera jika ada di config
+            if width and height:
+                self.log_event(f"Mengatur resolusi ke {width}x{height}")
+                cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
+                cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+
+            if not cap.isOpened():
+                messagebox.showerror("Error Kamera", f"Gagal membuka kamera di: {cam_source}")
+                self.root.quit(); sys.exit()
+
+            self.log_event("Kamera berhasil terhubung.")
+            self.cap = cap
+
+        except Exception as e:
+            self.log_event(f"ERROR saat inisialisasi kamera: {e}")
+            self.cap = None
 
     def open_camera_settings(self):
         """Membuka jendela pop-up untuk pengaturan kamera."""
