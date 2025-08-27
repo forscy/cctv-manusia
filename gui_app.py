@@ -14,9 +14,7 @@ import threading
 class SecurityApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("Aplikasi Deteksi Keamanan v1.0")
-        # Atur agar jendela tidak bisa di-resize
-        self.root.resizable(False, False)
+        self.root.title("Aplikasi Deteksi Keamanan v1.1")
 
         # --- Inisialisasi State Aplikasi ---
         self.config = self.load_config()
@@ -24,6 +22,7 @@ class SecurityApp:
         self.is_drawing_zone = False
         self.zone_start_point = None
         self.current_zone = self.config['zone']
+        # self.is_fullscreen = False  # [FITUR BARU] State untuk fullscreen
         
         # Inisialisasi backend
         mixer.init()
@@ -38,48 +37,45 @@ class SecurityApp:
         # Buat UI
         self.create_widgets()
         
-        # Atur penutupan jendela
+        # Atur penutupan jendela dan key bindings
         self.root.protocol("WM_DELETE_WINDOW", self.on_closing)
+        # self.root.bind('<F11>', self.toggle_fullscreen)
+        # self.root.bind('<Escape>', self.exit_fullscreen)
         
         # Mulai loop video
         self.update_frame()
 
+    # ... (fungsi load_config, save_config, load_yolo_model, init_camera tetap sama) ...
     def load_config(self, config_path="config.json"):
         try:
-            with open(config_path, 'r') as f:
-                return json.load(f)
+            with open(config_path, 'r') as f: return json.load(f)
         except Exception as e:
             messagebox.showerror("Error Konfigurasi", f"Gagal memuat config.json: {e}")
-            self.root.quit()
-            sys.exit()
-
+            self.root.quit(); sys.exit()
     def save_config(self):
         try:
             with open("config.json", 'w') as f:
-                self.config['zone'] = self.current_zone
-                json.dump(self.config, f, indent=2)
-            self.log_event("Zona baru berhasil disimpan ke config.json")
-        except Exception as e:
-            self.log_event(f"ERROR: Gagal menyimpan config: {e}")
-
+                self.config['zone'] = self.current_zone; json.dump(self.config, f, indent=2)
+            self.log_event("Zona baru berhasil disimpan.")
+        except Exception as e: self.log_event(f"ERROR: Gagal menyimpan config: {e}")
     def load_yolo_model(self):
         if not os.path.exists(self.config['model_path']):
             messagebox.showerror("Error Model", f"File model '{self.config['model_path']}' tidak ditemukan.")
-            self.root.quit()
-            sys.exit()
+            self.root.quit(); sys.exit()
         return YOLO(self.config['model_path'])
-
     def init_camera(self):
         cap = cv2.VideoCapture(0)
         if not cap.isOpened():
             messagebox.showerror("Error Kamera", "Gagal membuka webcam.")
-            self.root.quit()
-            sys.exit()
+            self.root.quit(); sys.exit()
         return cap
+
 
     def create_widgets(self):
         main_frame = ttk.Frame(self.root, padding="10")
-        main_frame.grid(row=0, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
+        main_frame.grid(row=0, column=0, sticky="nsew")
+        self.root.columnconfigure(0, weight=1)
+        self.root.rowconfigure(0, weight=1)
 
         # --- Panel Kiri (Video) ---
         video_frame = ttk.LabelFrame(main_frame, text="Live Feed")
@@ -99,15 +95,17 @@ class SecurityApp:
         control_panel.pack(fill="x", pady=5)
         ttk.Checkbutton(control_panel, text="Aktifkan Alarm", variable=self.alarm_enabled).pack(padx=10, pady=5, anchor="w")
         ttk.Button(control_panel, text="Set Zona Baru", command=self.start_drawing_zone).pack(padx=10, pady=5, fill="x")
+        
+        # [FITUR BARU] Tombol untuk Hentikan Alarm
+        self.stop_alarm_button = ttk.Button(control_panel, text="Hentikan Alarm", command=self.stop_alarm, state=tk.DISABLED)
+        self.stop_alarm_button.pack(padx=10, pady=5, fill="x")
 
         log_panel = ttk.LabelFrame(control_frame, text="Log Kejadian")
         log_panel.pack(fill="both", expand=True, pady=5)
-        log_sub_frame = ttk.Frame(log_panel)
-        log_sub_frame.pack(fill="both", expand=True, padx=5, pady=5)
-        self.log_listbox = tk.Listbox(log_sub_frame, height=15, width=40)
-        self.log_listbox.pack(side="left", fill="both", expand=True)
-        scrollbar = ttk.Scrollbar(log_sub_frame, orient="vertical", command=self.log_listbox.yview)
-        scrollbar.pack(side="right", fill="y")
+        # ... (sisa kode log panel tetap sama) ...
+        log_sub_frame = ttk.Frame(log_panel); log_sub_frame.pack(fill="both", expand=True, padx=5, pady=5)
+        self.log_listbox = tk.Listbox(log_sub_frame, height=15, width=40); self.log_listbox.pack(side="left", fill="both", expand=True)
+        scrollbar = ttk.Scrollbar(log_sub_frame, orient="vertical", command=self.log_listbox.yview); scrollbar.pack(side="right", fill="y")
         self.log_listbox.config(yscrollcommand=scrollbar.set)
         
         self.status_bar = ttk.Label(main_frame, text="Sistem Siap.", relief=tk.SUNKEN, anchor=tk.W)
@@ -115,6 +113,10 @@ class SecurityApp:
         self.log_event("Aplikasi berhasil dimulai.")
 
     def update_frame(self):
+        # [FITUR BARU] Cek status alarm untuk menonaktifkan tombol stop jika suara sudah selesai
+        if not mixer.music.get_busy() and self.stop_alarm_button['state'] == tk.NORMAL:
+            self.stop_alarm_button.config(state=tk.DISABLED)
+
         ret, frame = self.cap.read()
         if not ret:
             self.log_event("ERROR: Gagal membaca frame webcam.")
@@ -132,7 +134,8 @@ class SecurityApp:
         self.video_label.configure(image=img_tk)
 
         self.root.after(15, self.update_frame)
-
+    
+    # ... (fungsi process_detection, start_drawing_zone, on_mouse_press/drag/release, log_event, calculate_overlap, capture_intruder tetap sama) ...
     def process_detection(self, frame):
         intrusion_detected = False
         if self.frame_count % self.config['detection_interval_frames'] == 0:
@@ -142,90 +145,92 @@ class SecurityApp:
                 for box in r.boxes:
                     if int(box.cls[0]) == 0 and float(box.conf[0]) > self.config['confidence_threshold']:
                         self.last_detections.append(list(map(int, box.xyxy[0])))
-        
         for box in self.last_detections:
             overlap = self.calculate_overlap(box, self.current_zone)
             color = (0, 255, 0)
             if overlap > self.config['overlap_threshold_percent']:
-                intrusion_detected = True
-                color = (0, 0, 255)
+                intrusion_detected = True; color = (0, 0, 255)
             cv2.rectangle(frame, (box[0], box[1]), (box[2], box[3]), color, 2)
-        
         z = self.current_zone
         cv2.rectangle(frame, (z[0], z[1]), (z[2], z[3]), (255, 0, 0), 2)
-
         if intrusion_detected:
             if not self.already_captured:
-                self.already_captured = True
-                self.capture_intruder(frame)
+                self.already_captured = True; self.capture_intruder(frame)
                 if self.alarm_enabled.get():
                     threading.Thread(target=self.delayed_alarm_task).start()
         else:
             self.already_captured = False
         self.frame_count += 1
-
     def start_drawing_zone(self):
         self.is_drawing_zone = True
         self.status_bar.config(text="Mode Set Zona: Klik dan tarik mouse pada video untuk menentukan zona baru.")
-
     def on_mouse_press(self, event):
-        if self.is_drawing_zone:
-            self.zone_start_point = (event.x, event.y)
-
-    def on_mouse_drag(self, event):
-        pass
-
+        if self.is_drawing_zone: self.zone_start_point = (event.x, event.y)
+    def on_mouse_drag(self, event): pass
     def on_mouse_release(self, event):
         if self.is_drawing_zone and self.zone_start_point:
-            x1, y1 = self.zone_start_point
-            x2, y2 = event.x, event.y
+            x1, y1 = self.zone_start_point; x2, y2 = event.x, event.y
             self.current_zone = [min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)]
-            self.is_drawing_zone = False
-            self.zone_start_point = None
+            self.is_drawing_zone = False; self.zone_start_point = None
             self.status_bar.config(text="Zona baru berhasil ditentukan. Menyimpan...")
             self.save_config()
-
     def log_event(self, message):
         timestamp = datetime.datetime.now().strftime("%H:%M:%S")
         self.log_listbox.insert(0, f"[{timestamp}] {message}")
-
     def calculate_overlap(self, box, zone):
         bx1, by1, bx2, by2 = box; zx1, zy1, zx2, zy2 = zone
         inter_x1=max(bx1,zx1); inter_y1=max(by1,zy1); inter_x2=min(bx2,zx2); inter_y2=min(by2,zy2)
         inter_area = max(0, inter_x2 - inter_x1) * max(0, inter_y2 - inter_y1)
         box_area = (bx2 - bx1) * (by2 - by1)
         return (inter_area / box_area) * 100 if box_area > 0 else 0
-
     def capture_intruder(self, frame):
         self.log_event("Intrusi terdeteksi! Mengambil gambar...")
-        capture_dir = self.config['capture_dir']
-        os.makedirs(capture_dir, exist_ok=True)
+        capture_dir = self.config['capture_dir']; os.makedirs(capture_dir, exist_ok=True)
         ts = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         filename = os.path.join(capture_dir, f"capture_{ts}.jpg")
         try:
             cv2.imwrite(filename, frame)
             self.log_event(f"Gambar disimpan: {os.path.basename(filename)}")
-        except Exception as e:
-            self.log_event(f"ERROR: Gagal simpan gambar: {e}")
+        except Exception as e: self.log_event(f"ERROR: Gagal simpan gambar: {e}")
 
     def trigger_alarm(self):
         if not mixer.music.get_busy() and self.alarm_enabled.get():
             self.log_event("!!! ALARM DIBUNYIKAN !!!")
+            # [FITUR BARU] Aktifkan tombol stop sebelum memutar musik
+            self.stop_alarm_button.config(state=tk.NORMAL)
             mixer.music.load(self.config['alarm_file'])
             mixer.music.play()
 
     def delayed_alarm_task(self):
-        self.log_event("Menunggu 1 detik sebelum alarm...")
-        time.sleep(1)
+        self.log_event("Menunggu 2 detik sebelum alarm...")
+        time.sleep(2)
         self.trigger_alarm()
 
     def on_closing(self):
         if messagebox.askokcancel("Keluar", "Apakah Anda yakin ingin keluar?"):
             self.cap.release()
             self.root.destroy()
+    
+    # --- [FITUR BARU] Fungsi-fungsi untuk fitur baru ---
+    def stop_alarm(self):
+        """Menghentikan pemutaran suara alarm."""
+        mixer.music.stop()
+        self.stop_alarm_button.config(state=tk.DISABLED)
+        self.log_event("Alarm dihentikan secara manual.")
+
+    # def toggle_fullscreen(self, event=None):
+    #     """Masuk atau keluar dari mode fullscreen."""
+    #     self.is_fullscreen = not self.is_fullscreen
+    #     self.root.attributes("-fullscreen", self.is_fullscreen)
+
+    # def exit_fullscreen(self, event=None):
+    #     """Keluar dari mode fullscreen (dipicu oleh tombol Escape)."""
+    #     if self.is_fullscreen:
+    #         self.is_fullscreen = False
+    #         self.root.attributes("-fullscreen", False)
+
 
 if __name__ == "__main__":
-    # Pastikan Pillow sudah terinstall: pip install Pillow
     root = tk.Tk()
     app = SecurityApp(root)
     root.mainloop()

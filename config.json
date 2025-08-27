@@ -1,5 +1,10 @@
 {
-  "zone": [100, 100, 540, 380],
+  "zone": [
+    68,
+    55,
+    530,
+    448
+  ],
   "alarm_file": "alarm.mp3",
   "capture_dir": "captures",
   "model_path": "yolov8n.pt",
