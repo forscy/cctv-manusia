@@ -231,9 +231,38 @@ class SecurityApp:
         self.log_event("Menunggu 2 detik sebelum alarm...")
         time.sleep(2)
         self.trigger_alarm()
+    
+    # --- [FITUR BARU] Fungsi baru untuk menyimpan log ke file ---
+    def save_log_to_file(self):
+        """Menyimpan semua entri log di Listbox ke sebuah file teks."""
+        log_dir = "logs"
+        os.makedirs(log_dir, exist_ok=True)
+        
+        timestamp = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+        filename = os.path.join(log_dir, f"log_{timestamp}.txt")
+        
+        # Ambil semua item dari listbox (dari item ke-0 hingga akhir)
+        log_entries = self.log_listbox.get(0, tk.END)
+        
+        try:
+            with open(filename, 'w', encoding='utf-8') as f:
+                # Listbox menampilkan item terbaru di atas (index 0)
+                # Kita balik urutannya agar di file log urut secara kronologis
+                for entry in reversed(log_entries):
+                    f.write(entry + "\n")
+            print(f"Log berhasil disimpan di: {filename}") # Pesan untuk terminal
+        except Exception as e:
+            print(f"Gagal menyimpan file log: {e}")
+
+
     def on_closing(self):
         if messagebox.askokcancel("Keluar", "Apakah Anda yakin ingin keluar?"):
-            self.cap.release(); self.root.destroy()
+            # [FITUR BARU] Panggil fungsi simpan log sebelum menutup
+            self.save_log_to_file()
+            
+            self.cap.release()
+            self.root.destroy()
+
     def stop_alarm(self):
         mixer.music.stop(); self.stop_alarm_button.config(state=tk.DISABLED)
         self.log_event("Alarm dihentikan secara manual.")
